@@ -1,0 +1,67 @@
+name: gecop
+
+x-backend: &backend
+  image: gecop-backend:latest
+  restart: unless-stopped
+  environment:
+    APP_NAME: GECOP
+    APP_URL: ${APP_URL:?Ejecutar ./despliegue.sh}
+    APP_KEY: ${APP_KEY:?Ejecutar ./despliegue.sh}
+    APP_LOCALE: es
+    APP_FALLBACK_LOCALE: es
+    DB_HOST: dbPostgres
+    DB_PORT: 5432
+    DB_DATABASE: ${DB_DATABASE:?Ejecutar ./despliegue.sh}
+    DB_USERNAME: ${DB_USERNAME:?Ejecutar ./despliegue.sh}
+    DB_PASSWORD: ${DB_PASSWORD:?Ejecutar ./despliegue.sh}
+  volumes:
+    - backend-storage:/var/www/html/storage
+  networks:
+    - gecop
+
+services:
+  backend:
+    <<: *backend
+    build: ./gecop-backend
+    container_name: gecop-backend
+
+  # Reutiliza la imagen de backend: un segundo build generaría otra imagen con la
+  # misma etiqueta y recrearía los contenedores en cada despliegue.
+  queue:
+    <<: *backend
+    pull_policy: never
+    container_name: gecop-queue
+    command: php artisan queue:work --tries=3 --max-time=3600
+    stop_grace_period: 60s
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.30.6-alpine
+    container_name: gecop-nginx
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - gecop
+
+volumes:
+  backend-storage:
+
+# Red creada por gecop-db/compose.yml: une nginx, backend, cola y base de datos.
+networks:
+  gecop:
+    name: ${GECOP_DB_NETWORK:-gecop-db_default}
+    external: true
