@@ -1,12 +1,14 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Levanta GECOP: base de datos, backend, cola y nginx. Se puede ejecutar varias veces.
-set -euo pipefail
+# Uso: sh despliegue.sh
+set -eu
 
 cd "$(dirname "$(readlink -f "$0")")"
 
 db_dir="${GECOP_DB_DIR:-gecop-db}"
 db_env="$db_dir/.env"
-export GECOP_DB_NETWORK="${GECOP_DB_NETWORK:-$(basename "$db_dir")_default}"
+GECOP_DB_NETWORK="${GECOP_DB_NETWORK:-$(basename "$db_dir")_default}"
+export GECOP_DB_NETWORK
 
 fail() {
     echo "ERROR: $1" >&2
@@ -28,7 +30,7 @@ env_line() {
 
 # Escribe un valor en .env solo si está vacío, conservando su posición en el archivo.
 fill_env() {
-    if [[ -n "$(env_value "$1")" ]]; then
+    if [ -n "$(env_value "$1")" ]; then
         return 0
     fi
 
@@ -41,13 +43,15 @@ fill_env() {
 }
 
 docker compose version > /dev/null 2>&1 || fail "se necesita Docker con el plugin compose."
-[[ -f gecop-backend/Dockerfile ]] || fail "no se encontró gecop-backend/Dockerfile. Clónalo con: git clone git@github.com:stivenfon97/gecop-backend.git"
-[[ -f "$db_dir/compose.yml" ]] || fail "no se encontró $db_dir/compose.yml. Clónalo con: git clone git@github.com:stivenfon97/gecop-db.git"
+[ -f gecop-backend/Dockerfile ] || fail "no se encontró gecop-backend/Dockerfile. Clónalo con: git clone git@github.com:stivenfon97/gecop-backend.git"
+[ -f "$db_dir/compose.yml" ] || fail "no se encontró $db_dir/compose.yml. Clónalo con: git clone git@github.com:stivenfon97/gecop-db.git"
 
 umask 077
 
-if [[ ! -f .env ]]; then
-    [[ -f env.example ]] || fail "no existe env.example."
+# Solo se copia si falta: un .env existente guarda la APP_KEY y no debe reemplazarse.
+if [ ! -f .env ]; then
+    [ -f env.example ] || fail "no existe env.example."
+    echo "==> Creando .env a partir de env.example"
     cp env.example .env
 fi
 chmod 600 .env
@@ -57,17 +61,17 @@ fill_env APP_KEY "base64:$(head -c 32 /dev/urandom | base64)"
 fill_env APP_URL "http://localhost"
 fill_env NGINX_PORT 80
 
-if [[ -z "$(env_value DB_DATABASE)" || -z "$(env_value DB_USERNAME)" || -z "$(env_value DB_PASSWORD)" ]]; then
-    [[ -f "$db_env" ]] || fail "faltan valores DB_* en .env y no existe $db_env para completarlos."
+if [ -z "$(env_value DB_DATABASE)" ] || [ -z "$(env_value DB_USERNAME)" ] || [ -z "$(env_value DB_PASSWORD)" ]; then
+    [ -f "$db_env" ] || fail "faltan valores DB_* en .env y no existe $db_env para completarlos."
     fill_env DB_DATABASE "$(read_db_var POSTGRES_DB)"
     fill_env DB_USERNAME "$(read_db_var POSTGRES_USER)"
     fill_env DB_PASSWORD "$(read_db_var POSTGRES_PASSWORD)"
 fi
 
 for key in APP_KEY DB_DATABASE DB_USERNAME DB_PASSWORD; do
-    [[ -n "$(env_value "$key")" ]] || fail "$key está vacío en .env."
+    [ -n "$(env_value "$key")" ] || fail "$key está vacío en .env."
 done
-[[ "$(env_value DB_PASSWORD)" != "cambiar_esta_clave" ]] || fail "DB_PASSWORD conserva el valor de ejemplo; define una clave real."
+[ "$(env_value DB_PASSWORD)" != "cambiar_esta_clave" ] || fail "DB_PASSWORD conserva el valor de ejemplo; define una clave real."
 
 echo "==> Base de datos"
 (cd "$db_dir" && docker compose up -d --wait --no-recreate dbPostgres)
