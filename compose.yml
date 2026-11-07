@@ -7,6 +7,7 @@ x-backend: &backend
     APP_NAME: GECOP
     APP_URL: ${APP_URL:?Ejecutar ./despliegue.sh}
     APP_KEY: ${APP_KEY:?Ejecutar ./despliegue.sh}
+    JWT_SECRET: ${JWT_SECRET:?Ejecutar ./despliegue.sh}
     APP_LOCALE: es
     APP_FALLBACK_LOCALE: es
     DB_HOST: dbPostgres

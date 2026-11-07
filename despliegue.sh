@@ -58,6 +58,8 @@ chmod 600 .env
 
 # APP_KEY se genera una sola vez: cambiarla invalidaría los datos cifrados.
 fill_env APP_KEY "base64:$(head -c 32 /dev/urandom | base64)"
+# JWT_SECRET firma los tokens: cambiarla invalida todas las sesiones abiertas.
+fill_env JWT_SECRET "$(head -c 48 /dev/urandom | base64 | tr -d '\n')"
 fill_env APP_URL "http://localhost"
 fill_env NGINX_PORT 80
 
@@ -68,7 +70,7 @@ if [ -z "$(env_value DB_DATABASE)" ] || [ -z "$(env_value DB_USERNAME)" ] || [ -
     fill_env DB_PASSWORD "$(read_db_var POSTGRES_PASSWORD)"
 fi
 
-for key in APP_KEY DB_DATABASE DB_USERNAME DB_PASSWORD; do
+for key in APP_KEY JWT_SECRET DB_DATABASE DB_USERNAME DB_PASSWORD; do
     [ -n "$(env_value "$key")" ] || fail "$key está vacío en .env."
 done
 [ "$(env_value DB_PASSWORD)" != "cambiar_esta_clave" ] || fail "DB_PASSWORD conserva el valor de ejemplo; define una clave real."
