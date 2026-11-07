@@ -8,6 +8,16 @@ x-backend: &backend
     APP_URL: ${APP_URL:?Ejecutar ./despliegue.sh}
     APP_KEY: ${APP_KEY:?Ejecutar ./despliegue.sh}
     JWT_SECRET: ${JWT_SECRET:?Ejecutar ./despliegue.sh}
+    PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:?Ejecutar ./despliegue.sh}
+    # Correo. Con MAIL_MAILER=log los correos solo quedan en el log del contenedor.
+    MAIL_MAILER: ${MAIL_MAILER:-log}
+    MAIL_SCHEME: ${MAIL_SCHEME:-}
+    MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+    MAIL_PORT: ${MAIL_PORT:-2525}
+    MAIL_USERNAME: ${MAIL_USERNAME:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-responder@gecop.local}
+    MAIL_FROM_NAME: ${MAIL_FROM_NAME:-GECOP}
     APP_LOCALE: es
     APP_FALLBACK_LOCALE: es
     DB_HOST: dbPostgres
