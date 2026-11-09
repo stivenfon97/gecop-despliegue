@@ -75,6 +75,7 @@ for key in APP_KEY JWT_SECRET PASSWORD_RESET_URL DB_DATABASE DB_USERNAME DB_PASS
     [ -n "$(env_value "$key")" ] || fail "$key está vacío en .env."
 done
 [ "$(env_value DB_PASSWORD)" != "cambiar_esta_clave" ] || fail "DB_PASSWORD conserva el valor de ejemplo; define una clave real."
+[ -n "$(env_value SUPPORT_EMAIL)" ] || fail "SUPPORT_EMAIL está vacío en .env; escribe el correo oficial que se muestra a los usuarios bloqueados."
 
 echo "==> Base de datos"
 (cd "$db_dir" && docker compose up -d --wait --no-recreate dbPostgres)
