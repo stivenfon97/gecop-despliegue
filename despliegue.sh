@@ -63,6 +63,8 @@ fill_env JWT_SECRET "$(head -c 48 /dev/urandom | base64 | tr -d '\n')"
 fill_env APP_URL "http://localhost"
 fill_env PASSWORD_RESET_URL "$(env_value APP_URL | sed 's#/*$##')/restablecer-contrasena"
 fill_env NGINX_PORT 80
+# Correo oficial provisional, hasta que salga de la tabla de configuración.
+fill_env SUPPORT_EMAIL "soporte@entidad.gov.co"
 
 if [ -z "$(env_value DB_DATABASE)" ] || [ -z "$(env_value DB_USERNAME)" ] || [ -z "$(env_value DB_PASSWORD)" ]; then
     [ -f "$db_env" ] || fail "faltan valores DB_* en .env y no existe $db_env para completarlos."
@@ -71,11 +73,10 @@ if [ -z "$(env_value DB_DATABASE)" ] || [ -z "$(env_value DB_USERNAME)" ] || [ -
     fill_env DB_PASSWORD "$(read_db_var POSTGRES_PASSWORD)"
 fi
 
-for key in APP_KEY JWT_SECRET PASSWORD_RESET_URL DB_DATABASE DB_USERNAME DB_PASSWORD; do
+for key in APP_KEY JWT_SECRET PASSWORD_RESET_URL SUPPORT_EMAIL DB_DATABASE DB_USERNAME DB_PASSWORD; do
     [ -n "$(env_value "$key")" ] || fail "$key está vacío en .env."
 done
 [ "$(env_value DB_PASSWORD)" != "cambiar_esta_clave" ] || fail "DB_PASSWORD conserva el valor de ejemplo; define una clave real."
-[ -n "$(env_value SUPPORT_EMAIL)" ] || fail "SUPPORT_EMAIL está vacío en .env; escribe el correo oficial que se muestra a los usuarios bloqueados."
 
 echo "==> Base de datos"
 (cd "$db_dir" && docker compose up -d --wait --no-recreate dbPostgres)

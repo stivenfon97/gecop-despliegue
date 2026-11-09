@@ -9,7 +9,7 @@ x-backend: &backend
     APP_KEY: ${APP_KEY:?Ejecutar ./despliegue.sh}
     JWT_SECRET: ${JWT_SECRET:?Ejecutar ./despliegue.sh}
     PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:?Ejecutar ./despliegue.sh}
-    SUPPORT_EMAIL: ${SUPPORT_EMAIL:?Definir el correo oficial en .env}
+    SUPPORT_EMAIL: ${SUPPORT_EMAIL:?Ejecutar ./despliegue.sh}
     # Correo. Con MAIL_MAILER=log los correos solo quedan en el log del contenedor.
     MAIL_MAILER: ${MAIL_MAILER:-log}
     MAIL_SCHEME: ${MAIL_SCHEME:-}
