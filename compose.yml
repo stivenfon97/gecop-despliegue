@@ -6,6 +6,9 @@ x-backend: &backend
   environment:
     APP_NAME: GECOP
     APP_URL: ${APP_URL:?Ejecutar ./despliegue.sh}
+    # Dominio por el que ingresa el superadministrador. Las entidades ingresan por los
+    # dominios registrados en la tabla entity_domains.
+    PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?Ejecutar ./despliegue.sh}
     APP_KEY: ${APP_KEY:?Ejecutar ./despliegue.sh}
     JWT_SECRET: ${JWT_SECRET:?Ejecutar ./despliegue.sh}
     PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:?Ejecutar ./despliegue.sh}

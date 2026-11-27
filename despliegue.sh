@@ -61,6 +61,8 @@ fill_env APP_KEY "base64:$(head -c 32 /dev/urandom | base64)"
 # JWT_SECRET firma los tokens: cambiarla invalida todas las sesiones abiertas.
 fill_env JWT_SECRET "$(head -c 48 /dev/urandom | base64 | tr -d '\n')"
 fill_env APP_URL "http://localhost"
+# Dominio del superadministrador: el de APP_URL, sin protocolo, puerto ni ruta.
+fill_env PLATFORM_DOMAIN "$(env_value APP_URL | sed -E 's#^[A-Za-z][A-Za-z0-9+.-]*://##; s#[/:?].*$##' | tr '[:upper:]' '[:lower:]')"
 fill_env PASSWORD_RESET_URL "$(env_value APP_URL | sed 's#/*$##')/restablecer-contrasena"
 fill_env NGINX_PORT 80
 # Correo oficial provisional, hasta que salga de la tabla de configuración.
@@ -73,7 +75,7 @@ if [ -z "$(env_value DB_DATABASE)" ] || [ -z "$(env_value DB_USERNAME)" ] || [ -
     fill_env DB_PASSWORD "$(read_db_var POSTGRES_PASSWORD)"
 fi
 
-for key in APP_KEY JWT_SECRET PASSWORD_RESET_URL SUPPORT_EMAIL DB_DATABASE DB_USERNAME DB_PASSWORD; do
+for key in APP_KEY JWT_SECRET PLATFORM_DOMAIN PASSWORD_RESET_URL SUPPORT_EMAIL DB_DATABASE DB_USERNAME DB_PASSWORD; do
     [ -n "$(env_value "$key")" ] || fail "$key está vacío en .env."
 done
 [ "$(env_value DB_PASSWORD)" != "cambiar_esta_clave" ] || fail "DB_PASSWORD conserva el valor de ejemplo; define una clave real."
