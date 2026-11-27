@@ -13,8 +13,10 @@ x-backend: &backend
     JWT_SECRET: ${JWT_SECRET:?Ejecutar ./despliegue.sh}
     PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:?Ejecutar ./despliegue.sh}
     SUPPORT_EMAIL: ${SUPPORT_EMAIL:?Ejecutar ./despliegue.sh}
-    # Correo. Con MAIL_MAILER=log los correos solo quedan en el log del contenedor.
+    # Correo. Con MAIL_MAILER=log los correos no se envían: quedan en la salida del
+    # contenedor de la cola (docker logs gecop-queue), en el canal mail.
     MAIL_MAILER: ${MAIL_MAILER:-log}
+    MAIL_LOG_CHANNEL: ${MAIL_LOG_CHANNEL:-mail}
     MAIL_SCHEME: ${MAIL_SCHEME:-}
     MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
     MAIL_PORT: ${MAIL_PORT:-2525}
