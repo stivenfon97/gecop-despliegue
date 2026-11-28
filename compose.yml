@@ -31,8 +31,10 @@ x-backend: &backend
     DB_DATABASE: ${DB_DATABASE:?Ejecutar ./despliegue.sh}
     DB_USERNAME: ${DB_USERNAME:?Ejecutar ./despliegue.sh}
     DB_PASSWORD: ${DB_PASSWORD:?Ejecutar ./despliegue.sh}
+  # storage del backend (imágenes de las entidades, vistas compiladas) en una carpeta
+  # del servidor fuera de gecop-backend, ignorada por git. Incluirla en los backups.
   volumes:
-    - backend-storage:/var/www/html/storage
+    - ${GECOP_STORAGE_DIR:-./almacenamiento/backend}:/var/www/html/storage
   networks:
     - gecop
 
@@ -73,9 +75,6 @@ services:
       start_period: 10s
     networks:
       - gecop
-
-volumes:
-  backend-storage:
 
 # Red creada por gecop-db/compose.yml: une nginx, backend, cola y base de datos.
 networks:

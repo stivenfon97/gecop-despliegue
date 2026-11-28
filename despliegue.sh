@@ -80,6 +80,22 @@ for key in APP_KEY JWT_SECRET PLATFORM_DOMAIN PASSWORD_RESET_URL SUPPORT_EMAIL D
 done
 [ "$(env_value DB_PASSWORD)" != "cambiar_esta_clave" ] || fail "DB_PASSWORD conserva el valor de ejemplo; define una clave real."
 
+# storage del backend vive en una carpeta del servidor, no en un volumen de Docker.
+storage_dir="$(env_value GECOP_STORAGE_DIR)"
+storage_dir="${storage_dir:-./almacenamiento/backend}"
+if [ ! -d "$storage_dir" ]; then
+    echo "==> Creando $storage_dir para los archivos del backend"
+    mkdir -p "$storage_dir"
+    chmod 755 "$storage_dir"
+    # Copia una sola vez lo que guardaba el volumen de Docker de versiones anteriores.
+    if docker volume inspect gecop_backend-storage > /dev/null 2>&1; then
+        echo "==> Copiando el contenido del volumen gecop_backend-storage"
+        docker run --rm --entrypoint sh \
+            -v gecop_backend-storage:/origen:ro -v "$(cd "$storage_dir" && pwd)":/destino \
+            nginx:1.30.6-alpine -c 'cp -a /origen/. /destino/'
+    fi
+fi
+
 echo "==> Base de datos"
 (cd "$db_dir" && docker compose up -d --wait --no-recreate dbPostgres)
 
