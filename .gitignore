@@ -1,3 +1,5 @@
 .env*
 /gecop-*/
 /almacenamiento/
+/backups/
+/_legacy/

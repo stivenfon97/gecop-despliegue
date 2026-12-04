@@ -1,14 +1,18 @@
 #!/bin/sh
-# Levanta GECOP: base de datos, backend, cola y nginx. Se puede ejecutar varias veces.
-# Uso: sh despliegue.sh
+# Levanta GECOP: base de datos, backend, cola, frontend y nginx. Se puede ejecutar varias veces.
+# Uso: sh despliegue.sh [up|dev|logs [servicio]|backup]
+#   up      (por defecto) construye y levanta todo con el build de producción del frontend
+#   dev     igual, pero el frontend corre Vite con recarga en caliente sobre ./gecop-frontend
+#   logs    sigue los logs (de todos los servicios o de uno)
+#   backup  respaldo comprimido de la base de datos en ./backups
 set -eu
 
 cd "$(dirname "$(readlink -f "$0")")"
 
+mode="${1:-up}"
 db_dir="${GECOP_DB_DIR:-gecop-db}"
 db_env="$db_dir/.env"
-GECOP_DB_NETWORK="${GECOP_DB_NETWORK:-$(basename "$db_dir")_default}"
-export GECOP_DB_NETWORK
+compose_files="-f compose.yml"
 
 fail() {
     echo "ERROR: $1" >&2
@@ -45,6 +49,24 @@ fill_env() {
 docker compose version > /dev/null 2>&1 || fail "se necesita Docker con el plugin compose."
 [ -f gecop-backend/Dockerfile ] || fail "no se encontró gecop-backend/Dockerfile. Clónalo con: git clone git@github.com:stivenfon97/gecop-backend.git"
 [ -f "$db_dir/compose.yml" ] || fail "no se encontró $db_dir/compose.yml. Clónalo con: git clone git@github.com:stivenfon97/gecop-db.git"
+[ -f gecop-frontend/Dockerfile ] || fail "no se encontró gecop-frontend/Dockerfile. Clónalo con: git clone git@github.com:Jharod3/frontend.git gecop-frontend"
+
+case "$mode" in
+    up) ;;
+    dev) compose_files="$compose_files -f compose.dev.yml" ;;
+    logs)
+        shift
+        exec docker compose logs -f --tail=200 "$@"
+        ;;
+    backup)
+        mkdir -p backups
+        file="backups/gecop_$(date +%Y%m%d_%H%M%S).sql.gz"
+        (cd "$db_dir" && docker compose exec -T dbPostgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"') | gzip > "$file"
+        echo "==> Respaldo guardado en $file (los archivos del backend están en GECOP_STORAGE_DIR)"
+        exit 0
+        ;;
+    *) fail "comando desconocido: $mode. Uso: sh despliegue.sh [up|dev|logs [servicio]|backup]" ;;
+esac
 
 umask 077
 
@@ -80,6 +102,13 @@ for key in APP_KEY JWT_SECRET PLATFORM_DOMAIN PASSWORD_RESET_URL SUPPORT_EMAIL D
 done
 [ "$(env_value DB_PASSWORD)" != "cambiar_esta_clave" ] || fail "DB_PASSWORD conserva el valor de ejemplo; define una clave real."
 
+# Red compartida con gecop-db: la define su compose (GECOP_NETWORK en gecop-db/.env).
+# Se guarda en .env para que `docker compose` funcione también sin este script.
+if [ -f "$db_env" ]; then
+    fill_env GECOP_NETWORK "$(read_db_var GECOP_NETWORK)"
+fi
+fill_env GECOP_NETWORK "gecop-db_default"
+
 # storage del backend vive en una carpeta del servidor, no en un volumen de Docker.
 storage_dir="$(env_value GECOP_STORAGE_DIR)"
 storage_dir="${storage_dir:-./almacenamiento/backend}"
@@ -100,11 +129,16 @@ echo "==> Base de datos"
 (cd "$db_dir" && docker compose up -d --wait --no-recreate dbPostgres)
 
 echo "==> Validando configuración de nginx"
-docker compose run --rm --no-deps -T nginx nginx -t
+# shellcheck disable=SC2086
+docker compose $compose_files run --rm --no-deps -T nginx nginx -t
 
-echo "==> Backend, cola y nginx"
-if ! docker compose up -d --build --wait --wait-timeout 180; then
-    docker compose logs --tail=50 backend queue nginx >&2 || true
+echo "==> Backend, cola, frontend y nginx"
+# -V en dev renueva el node_modules anónimo del frontend por si cambiaron dependencias.
+renew_anon=""
+[ "$mode" = "dev" ] && renew_anon="-V"
+# shellcheck disable=SC2086
+if ! docker compose $compose_files up -d --build --wait --wait-timeout 180 $renew_anon; then
+    docker compose $compose_files logs --tail=50 backend queue frontend nginx >&2 || true
     fail "los servicios no quedaron sanos; revisa los logs anteriores."
 fi
 
@@ -112,4 +146,5 @@ fi
 docker compose exec -T nginx nginx -s reload
 
 echo "==> GECOP disponible en http://localhost:$(env_value NGINX_PORT)"
-docker compose ps
+[ "$mode" = "dev" ] && echo "==> Modo dev: los cambios en ./gecop-frontend se aplican al guardar. Para volver al build de producción: sh despliegue.sh"
+docker compose $compose_files ps
